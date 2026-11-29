@@ -41,8 +41,16 @@ test("每个安装应用只追加一个一级菜单，各应用完整功能均�
       ["部署流", "服务器"],
     ],
   );
-  const installed=groupSwitcherOptions(projectApplicationMenu([...catalog,{id:'notes',name:'速记'}],'source-derived').options);
-  assert.deepEqual(installed.map(item=>item.label),['源·派生','部署流','速记']);
+  const installed = groupSwitcherOptions(
+    projectApplicationMenu(
+      [...catalog, { id: "notes", name: "速记" }],
+      "source-derived",
+    ).options,
+  );
+  assert.deepEqual(
+    installed.map((item) => item.label),
+    ["源·派生", "部署流", "速记"],
+  );
   assert.deepEqual(
     deploy.map((item) => [
       item.label,
@@ -97,4 +105,45 @@ test("公共消息和设置一级入口不随应用是否提供任务车改变�
       "extra",
     ),
   );
+});
+
+test("公共基建已挂载的免费功能复用原二级入口，不借所属软件资格或跨窗口打开", () => {
+  const publicEntries = new Set(["cxx-process-manager"]);
+  const foundation = projectApplicationMenu(
+    catalog,
+    "cxx-foundation",
+    undefined,
+    publicEntries,
+  );
+  const source = projectApplicationMenu(
+    catalog,
+    "source-derived",
+    undefined,
+    publicEntries,
+  );
+  const entry = foundation.options.find((item) => item.label === "进程管理")!;
+  assert.equal(entry.value, "cxx-process-manager");
+  assert.equal(entry.accessApplicationId, null);
+  assert.equal(foundation.routes.has(entry.value), false);
+  assert.equal(entry.menuGroup?.id, "source-derived");
+  assert.deepEqual(
+    groupSwitcherOptions(foundation.options).map((item) => [
+      item.label,
+      item.children?.map((child) => child.label),
+    ]),
+    groupSwitcherOptions(source.options).map((item) => [
+      item.label,
+      item.children?.map((child) => child.label),
+    ]),
+  );
+  const main = foundation.options.find((item) => item.label === "源·派生")!;
+  assert.equal(main.accessApplicationId, "source-derived");
+  assert.deepEqual(foundation.routes.get(main.value), {
+    applicationId: "source-derived",
+    entryId: "source-derived",
+  });
+  const other = projectApplicationMenu(catalog, "deploy-flow");
+  const unavailable = other.options.find((item) => item.label === "进程管理")!;
+  assert.equal(unavailable.accessApplicationId, "source-derived");
+  assert.equal(other.routes.has(unavailable.value), true);
 });

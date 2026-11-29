@@ -45,19 +45,22 @@ export function projectApplicationMenu(
       )
         throw Error("应用功能菜单无效");
       children.add(entry.id);
-      const value =
-        app.id === ownerId
-          ? entry.id
-          : "__cxx_link__:" + app.id + ":" + entry.id;
-      if (app.id !== ownerId)
+      const local = app.id === ownerId || publicEntries.has(entry.id);
+      const value = local
+        ? entry.id
+        : "__cxx_link__:" + app.id + ":" + entry.id;
+      if (!local)
         routes.set(value, { applicationId: app.id, entryId: entry.id });
       options.push({
         value,
         label: entry.name,
         icon: iconFor(entry.icon, app.icon),
-        accessApplicationId:
-          app.id === ownerId && publicEntries.has(entry.id) ? null : app.id,
-        menuGroup: { id: app.id, label: app.name, icon: iconFor(undefined, app.icon) },
+        accessApplicationId: publicEntries.has(entry.id) ? null : app.id,
+        menuGroup: {
+          id: app.id,
+          label: app.name,
+          icon: iconFor(undefined, app.icon),
+        },
       });
     }
   }
