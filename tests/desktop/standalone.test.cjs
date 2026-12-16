@@ -46,14 +46,12 @@ test(
       await expect(
         page.getByRole("button", { name: "加入软件", exact: true }),
       ).toBeVisible();
-      // 隐藏原生窗口不产生截图帧；后台仍核对菜单、DOM 与原生窗口。
-      if (process.env.PLAYWRIGHT_TEST !== "1")
-      await page.screenshot({
-        path: path.join(
-          path.resolve(__dirname, "../../.local"),
-          "shell-preview.png",
+      assert.deepEqual(
+        await app.evaluate(({ BaseWindow }) =>
+          BaseWindow.getAllWindows().map(window => window.isVisible()),
         ),
-      });
+        [false],
+      );
       const value = await page.evaluate(async () => ({
         node: typeof window.require,
         product: typeof window.repoDock,
@@ -198,6 +196,12 @@ test(
         page.getByRole("heading", { name: "应用中心", exact: true }),
       ).toBeVisible();
       assert.equal(await app.evaluate(({ app }) => app.isPackaged), true);
+      assert.deepEqual(
+        await app.evaluate(({ BaseWindow }) =>
+          BaseWindow.getAllWindows().map(window => window.isVisible()),
+        ),
+        [false],
+      );
     } finally {
       const failure = path.join(
         process.env.CXX_TEST_ARTIFACTS_DIR,

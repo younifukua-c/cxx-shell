@@ -9,9 +9,12 @@ const applicationRoot = process.argv
   ?.slice("--application-root=".length);
 if (applicationRoot)
   process.env.CXX_SHELL_APPLICATION_ROOT = path.resolve(applicationRoot);
+// 仅原生自动化入口默认隐藏窗口。手工使用测试资料启动时仍显示界面。
+process.env.PLAYWRIGHT_TEST = "1";
 process.exitCode = await runIsolatedTest(
   [
     "--test",
+    "--test-concurrency=1",
     path.resolve(
       import.meta.dirname,
       "../tests/desktop/restart-window.test.cjs",

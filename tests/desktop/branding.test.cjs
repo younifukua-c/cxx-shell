@@ -68,10 +68,9 @@ for (const packaged of [false, true]) test(
         await expect(image).toBeVisible();
         assert.equal(await image.evaluate(img => img.complete && img.naturalWidth > 0), true);
       }
-      const evidence = path.resolve('.local/shell-entry-evidence'); fs.mkdirSync(evidence, { recursive: true });
-      // 隐藏原生窗口不产生截图帧；后台仍核对菜单、DOM 与原生窗口。
-      if (process.env.PLAYWRIGHT_TEST !== "1")
-      await page.screenshot({ path: path.join(evidence, 'menu-' + packaged + '.png') });
+      const visibility = () => app.evaluate(({ BaseWindow }) =>
+        BaseWindow.getAllWindows().map(window => window.isVisible()));
+      assert.deepEqual(await visibility(), [false], '桌面验收应只有一个隐藏的宿主窗口');
       const handle = await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].getNativeWindowHandle().readBigUInt64LE().toString());
       const icon = require('../helpers/window-icon.cjs').nativeWindowIcon(handle);
       assert.match(icon, /^-?\d+$/);
@@ -92,6 +91,7 @@ for (const packaged of [false, true]) test(
           ...(applicationId ? ['--application=' + applicationId] : []),
         ], { env: { ...env, PLAYWRIGHT_TEST: '1' }, windowsHide: true, timeout: 20000 });
         assert.deepEqual(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().map(window => window.getTitle())), ['cxx-repodock']);
+        assert.deepEqual(await visibility(), [false], '重复激活不能显示测试窗口');
       }
       const opened = await page.evaluate(() => window.cxxHost.request({ action: 'open', applicationId: 'source-derived' }));
       assert.equal(opened.success, true, JSON.stringify(opened));

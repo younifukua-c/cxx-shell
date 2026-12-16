@@ -73,6 +73,7 @@ test(
           await qa.open();
           const active = qa.composition.views.windows().map((window) => ({
             title: window.getTitle(),
+            shown: window.isVisible(),
             visible: qa.composition.host
               .list()
               .find(
@@ -92,11 +93,14 @@ test(
         assert.equal(repeated.active[0].visible, result.applicationId);
         assert.equal(repeated.defaultActive, result.applicationId);
         assert.equal(repeated.active[0].title, result.applicationName);
+        assert.equal(repeated.active[0].shown, false, "重复启动应保持后台运行");
         const split = await app.evaluate(async (_electron, id) => {
           await globalThis.shellQA.composition.host.split(id);
-          return globalThis.shellQA.composition.views.windows().length;
+          return globalThis.shellQA.composition.views
+            .windows()
+            .map((window) => window.isVisible());
         }, result.applicationId);
-        assert.equal(split, 2, "显式拆窗保留新窗口能力");
+        assert.deepEqual(split, [false, false], "显式拆窗生成两个隐藏窗口");
       } finally {
         await closeApp(app, { force: true });
       }

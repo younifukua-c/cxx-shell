@@ -33,6 +33,7 @@ test('真实Shell正常入口匿名打开实际RepoDock与部署流，切回保�
   require('@cxx/host-runtime/files').writeJson(store.file('settings', 'common', 'identity', 'connection.json'),
     { issuer: 'http://127.0.0.1:' + server.address().port });
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.NODE_OPTIONS;
+  const started = performance.now();
   const app = rememberApp(await electron.launch({
     args: [path.resolve('.'), '--test-root=' + data, '--disable-gpu'], env, timeout: 30000,
   }));
@@ -40,18 +41,30 @@ test('真实Shell正常入口匿名打开实际RepoDock与部署流，切回保�
     await expect.poll(() => app.context().pages().find(page => page.url().endsWith('/index.html'))?.url()).toBeTruthy();
     const shell = app.context().pages().find(page => page.url().endsWith('/index.html'));
     await expect(shell.getByRole('heading', { name: '应用中心', exact: true })).toBeVisible();
+    const shellReady = performance.now();
     let current = shell;
     const menuSnapshots = [];
     for (const [id, code, name] of [['source-derived', 'cxx-repodock', '源·派生'], ['deploy-flow', 'deploy-flow', '部署流']]) {
+      const activatedAt = performance.now();
       await menus.choose(current,name,id==='deploy-flow'?'服务器':name);
+      const selectedAt = performance.now();
       await expect.poll(() => app.context().pages().find(page => id === 'source-derived'
         ? page.url().endsWith('/src/index.html') : /^http:\/\/127\.0\.0\.1:/.test(page.url()))?.url(), { timeout: 60000 }).toBeTruthy();
       current = app.context().pages().find(page => id === 'source-derived'
         ? page.url().endsWith('/src/index.html') : /^http:\/\/127\.0\.0\.1:/.test(page.url()));
       await expect(current.locator('.cxx-shell-switch button').first()).toBeVisible({ timeout: 30000 });
       if (id === 'source-derived') {
+        const menuReady = performance.now();
         await current.getByRole('button', { name: '稍后配置', exact: true }).click();
         await expect(current.locator('#onboarding-modal')).toBeHidden();
+        const configured = performance.now();
+        console.log('[startup-ms]', JSON.stringify({
+          shell: Math.round(shellReady - started),
+          choose: Math.round(selectedAt - activatedAt),
+          sourceMenu: Math.round(menuReady - selectedAt),
+          onboarding: Math.round(configured - menuReady),
+          sourceDom: await current.evaluate(() => Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)),
+        }));
       }
       await current.locator('.cxx-shell-switch button').first().click();
       menuSnapshots.push({id,roots:await menus.roots(current),branches:await menus.branches(current)});
@@ -90,7 +103,8 @@ test('真实Shell正常入口匿名打开实际RepoDock与部署流，切回保�
     await expect(deployed.locator('.cxx-shell-switch button').first()).toContainText('服务器');
     await menus.choose(deployed,'源·派生','进程管理');
     await expect(source.locator('.cxx-shell-switch button').first()).toContainText('进程管理');
-    assert.equal(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), 1);
+    assert.deepEqual(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().map(window => window.isVisible())),
+      [false], '切换真实应用只复用同一隐藏窗口，不能进入桌面');
     const metadata = await shell.evaluate(() => window.cxxHost.request({ action: 'metadata' }));
     assert.equal(metadata.value.sessions.filter(item => item.applicationId === 'source-derived').length, 1);
     assert.equal(metadata.value.sessions.filter(item => item.applicationId === 'deploy-flow').length, 1);

@@ -44,6 +44,7 @@ async function createDesktopComposition({
       minHeight: 560,
       frame: false,
       show: !hidden,
+      skipTaskbar: hidden,
       autoHideMenuBar: true,
     }),
     beforeClose: (contents) => closeRequests.request(contents),
